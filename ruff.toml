@@ -1,0 +1,32 @@
+# Reglas de lint del proyecto.
+#
+# Se declaran explícitamente en vez de heredar los defaults de ruff: los
+# defaults cambian entre versiones, y un CI que instala "ruff" sin fijar
+# versión se rompe el día que ruff publica una release — sin que nadie
+# haya tocado este repo.
+
+line-length = 100
+target-version = "py311"
+
+# Globals que el runtime de Databricks inyecta al arrancar la sesión.
+# No están definidos en el código y nunca lo estarán; sin esto, ruff
+# reporta F821 en cada uso de spark o dbutils.
+builtins = ["spark", "dbutils", "display", "sc", "sqlContext"]
+
+[lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # isort: orden de imports
+    "B",   # flake8-bugbear: errores sutiles
+    "UP",  # pyupgrade: sintaxis moderna
+]
+ignore = [
+    "E501",  # longitud de línea: se revisa en code review, no se bloquea el CI
+]
+
+[lint.per-file-ignores]
+# Los notebooks tienen que extender sys.path ANTES de importar el paquete:
+# en el workspace, src/ no está en la ruta de búsqueda hasta ese momento.
+# El orden está invertido a propósito, no por descuido.
+"notebooks/*.py" = ["E402"]

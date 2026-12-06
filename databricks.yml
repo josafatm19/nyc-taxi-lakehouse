@@ -1,0 +1,77 @@
+# Bundle del pipeline NYC Taxi Lakehouse.
+#
+# La orquestación vive aquí, no en Python: cada capa es un task con su propio
+# reintento y su propio estado. Si Silver falla, se reintenta Silver — no se
+# vuelve a correr Bronze.
+#
+# Desplegar:  databricks bundle deploy -t dev
+# Ejecutar:   databricks bundle run nyc_taxi_pipeline -t dev
+
+bundle:
+  name: nyc-taxi-lakehouse
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      # Perfil del CLI, definido en ~/.databrickscfg (local, nunca en git).
+      # El host nunca se escribe aquí: identifica la infraestructura interna.
+      profile: josafat-dev
+
+resources:
+  jobs:
+    nyc_taxi_pipeline:
+      name: nyc-taxi-pipeline
+
+      # Red de seguridad independiente del código: si el job se cuelga por
+      # cualquier razón, muere a los 45 min. Nunca dependas de una sola capa
+      # para acotar el tiempo de ejecución.
+      timeout_seconds: 2700
+
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+
+      tasks:
+        - task_key: bronze
+          notebook_task:
+            notebook_path: ../notebooks/run_bronze.py
+          # 3 reintentos cubren fallas transitorias de red y el fallo
+          # esperado de addNewColumns cuando el origen agrega una columna.
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          existing_cluster_id: ${var.cluster_id}
+
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          notebook_task:
+            notebook_path: ../notebooks/run_silver.py
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          existing_cluster_id: ${var.cluster_id}
+
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ../notebooks/run_gold.py
+          max_retries: 2
+          existing_cluster_id: ${var.cluster_id}
+
+variables:
+  cluster_id:
+    description: >
+      Cluster clásico donde corre el pipeline. NO serverless: con
+      trigger(availableNow) el stream no señala su terminación y el job
+      se cuelga (ver docs/runbook.md, INC-003).
+
+      Sin default a propósito: el ID identifica infraestructura interna y
+      no se versiona. Se pasa al desplegar:
+
+          export BUNDLE_VAR_cluster_id=<id-del-cluster>
+          databricks bundle deploy -t dev
+
+      Si falta, el bundle falla. Eso es deseable: un valor de ambiente
+      ausente debe tronar, no caer en un default que apunta a otro lado.

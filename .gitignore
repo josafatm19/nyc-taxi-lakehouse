@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+venv/
+.venv-test/
+.venv-dev/
+*.egg-info/
+
+# Pytest / cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Spark local
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Databricks
+.databricks/
+.databricks-login.json
+
+# Editores
+.vscode/
+.idea/
+*.swp
+
+# macOS
+.DS_Store
+
+# Datos: nunca a git
+*.parquet
+*.csv
+!configs/*.csv
+
+# Ruff
+.ruff_cache/

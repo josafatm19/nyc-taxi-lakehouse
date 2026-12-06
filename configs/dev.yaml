@@ -1,0 +1,34 @@
+# Configuración del ambiente de desarrollo.
+# Cambiar de ambiente = cambiar de archivo, nunca tocar el código.
+# NUNCA poner secretos aquí: este archivo va a git. Los secretos van a secret scopes.
+
+catalog: nyc_taxi
+retries: 3
+
+paths:
+  landing:            /Volumes/nyc_taxi/bronze/landing/trips/
+  rejected:           /Volumes/nyc_taxi/bronze/landing/_rejected/
+  zone_lookup:        /Volumes/nyc_taxi/bronze/landing/reference/taxi_zone_lookup.csv
+  checkpoint:         /Volumes/nyc_taxi/bronze/_checkpoints/trips/
+  schema:             /Volumes/nyc_taxi/bronze/table_schema/trips/
+  checkpoint_silver:  /Volumes/nyc_taxi/silver/_checkpoints/trips/
+
+tables:
+  bronze_trips:       nyc_taxi.bronze.trips
+  pipeline_runs:      nyc_taxi.bronze._pipeline_runs
+  silver_trips:       nyc_taxi.silver.trips
+  silver_quarantine:  nyc_taxi.quarantine.trips
+  gold:
+    dim_zone:  nyc_taxi.gold.dim_zone
+    demanda:   nyc_taxi.gold.mart_demanda_zona_hora
+    rutas:     nyc_taxi.gold.mart_rutas
+    propinas:  nyc_taxi.gold.mart_propinas
+    balance:   nyc_taxi.gold.mart_balance_zona
+
+quality:
+  # Umbral justificado con la distribución de distancias: ver ADR 003.
+  max_trip_distance_miles: 150
+
+  # Si más de este porcentaje va a cuarentena, el job falla:
+  # deja de ser un dato malo aislado y pasa a ser un problema de origen.
+  max_quarantine_pct: 0.05
